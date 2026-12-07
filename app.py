@@ -47,6 +47,7 @@ ADMIN = """<h1 style="text-align:center;font-family:Arial;">Admin 🔔 <span id=
 <a href="/admin/accept/{{o['id']}}" style="background:green;color:white;padding:10px 15px;text-decoration:none;border-radius:8px;">✅ ACCEPT</a>
 <a href="/admin/reject/{{o['id']}}" style="background:red;color:white;padding:10px 15px;text-decoration:none;border-radius:8px;">❌ REJECT</a>
 {% endif %}
+<a href="/admin/delete/{{o['id']}}" onclick="return confirm('Remove this order?')" style="background:#333;color:white;padding:10px 15px;text-decoration:none;border-radius:8px;">🗑️ REMOVE</a>
 </div>
 {% endfor %}
 """
@@ -118,6 +119,12 @@ def accept(oid):
 def reject(oid):
     for o in orders:
         if o['id']==oid: o['status']='Rejected'
+    return redirect('/admin')
+
+@app.route("/admin/delete/<int:oid>")
+def delete_order(oid):
+    global orders
+    orders = [o for o in orders if o['id']!=oid]
     return redirect('/admin')
 
 if __name__ == "__main__":
