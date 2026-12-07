@@ -63,15 +63,7 @@ def checkout():
         fname = f"{c[0]}_{f.filename}"
         f.save(os.path.join('uploads', fname))
     oid = c[0]; c[0]+=1
-    orders.insert(0, {
-        'id': oid,
-        'ptype': request.form.get('ptype','Black & White'),
-        'side': request.form.get('side','Single Side'),
-        'pages': request.form.get('pages','1'),
-        'copies': request.form.get('copies','1'),
-        'file': fname,
-        'status': 'Pending'
-    })
+    orders.insert(0, {'id': oid,'ptype': request.form.get('ptype','Black & White'),'side': request.form.get('side','Single Side'),'pages': request.form.get('pages','1'),'copies': request.form.get('copies','1'),'file': fname,'status': 'Pending'})
     return render_template_string(SUCCESS, oid=oid, ptype=request.form.get('ptype'), pages=request.form.get('pages'), copies=request.form.get('copies'))
 
 @app.route("/uploads/<name>")
@@ -80,18 +72,12 @@ def up(name):
 
 @app.route("/print/<name>")
 def print_file(name):
-    # Print page - opens file and shows Print button
     lower = name.lower()
     if lower.endswith('.pdf'):
         viewer = f'<embed src="/uploads/{name}" type="application/pdf" width="100%" height="800px">'
     else:
         viewer = f'<img src="/uploads/{name}" style="max-width:100%;">'
-    return f"""<div style="text-align:center;font-family:Arial;">
-    <h2>🖨️ Printout - {name}</h2>
-    <button onclick="window.print()" style="padding:15px 30px;background:black;color:white;font-size:20px;border:none;border-radius:8px;">🖨️ CLICK TO PRINT</button>
-    <br><br>{viewer}
-    <script>window.onload=function(){{setTimeout(function(){{window.print()}},500);}}</script>
-    </div>"""
+    return f"""<div style="text-align:center;font-family:Arial;"><h2>🖨️ Printout - {name}</h2><button onclick="window.print()" style="padding:15px 30px;background:black;color:white;font-size:20px;border:none;border-radius:8px;">🖨️ CLICK TO PRINT</button><br><br>{viewer}<script>window.onload=function(){{setTimeout(function(){{window.print()}},500);}}</script></div>"""
 
 @app.route("/qr")
 def qr():
