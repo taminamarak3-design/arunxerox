@@ -9,18 +9,16 @@ orders = []
 c = [1]
 
 MY_UPI_ID = "arunxerox@okaxis"
-MY_SITE_URL = "https://arun-xerox.onrender.com"
+MY_SITE_URL = "https://arunxerox.onrender.com"
 
 HOME = """<div style="max-width:500px;margin:20px auto;font-family:Arial;background:white;padding:20px;border-radius:12px;">
 <h1 style="text-align:center;">Arun Xerox</h1>
 <p style="text-align:center;">Print from phone - Collect from shop</p>
 <form action="/checkout" method="POST" enctype="multipart/form-data">
 <label>Print Type</label>
-<select name="ptype" style="width:100%;padding:12px;margin:5px;">
-<option>Black & White</option><option>Colour</option></select>
+<select name="ptype" style="width:100%;padding:12px;margin:5px;"><option>Black & White</option><option>Colour</option></select>
 <label>Side</label>
-<select name="side" style="width:100%;padding:12px;margin:5px;">
-<option>Single Side</option><option>Double Side</option></select>
+<select name="side" style="width:100%;padding:12px;margin:5px;"><option>Single Side</option><option>Double Side</option></select>
 <label>Pages</label>
 <input type="number" name="pages" value="1" style="width:100%;padding:12px;margin:5px;">
 <label>Copies</label>
@@ -43,8 +41,8 @@ ADMIN = """<h1 style="text-align:center;font-family:Arial;">Admin 🔔 <span id=
 <script>let lastCount=0;function checkNew(){fetch('/admin/new_count').then(r=>r.json()).then(d=>{document.getElementById('newcount').innerText=d.count+' NEW';if(d.count>0){document.getElementById('notif').style.display='block';if(d.count>lastCount){alert('NEW ORDER! Order #'+d.latest_id);let a=new Audio('https://actions.google.com/sounds/v1/alarms/beep_short.ogg');a.play().catch(e=>{});}lastCount=d.count;}else{document.getElementById('notif').style.display='none';lastCount=d.count;}});}setInterval(checkNew,5000);checkNew();</script>
 {% for o in orders %}
 <div style="max-width:700px;margin:10px auto;background:white;padding:15px;border-radius:10px;font-family:Arial;">
-<b>Order #{{o['id']}} - {{o['status']}}</b><br>{{o['ptype']}} | {{o['side']}} | {{o['pages']}} Pages x {{o['copies']}} Copies<br>
-<a href="/uploads/{{o['file']}}" target="_blank">📄 View / Download File</a><br><br>
+<b>Order #{{o['id']}} - {{o['status']}}</b><br>{{o['ptype']}} | {{o['side']}} | {{o['pages']}} Pages x {{o['copies']}} Copies<br><br>
+<a href="/print/{{o['file']}}" target="_blank" style="background:blue;color:white;padding:12px 20px;text-decoration:none;border-radius:8px;font-size:18px;">🖨️ PRINTOUT</a><br><br>
 {% if o['status']=='Pending' %}
 <a href="/admin/accept/{{o['id']}}" style="background:green;color:white;padding:10px 15px;text-decoration:none;border-radius:8px;">✅ ACCEPT</a>
 <a href="/admin/reject/{{o['id']}}" style="background:red;color:white;padding:10px 15px;text-decoration:none;border-radius:8px;">❌ REJECT</a>
@@ -79,6 +77,21 @@ def checkout():
 @app.route("/uploads/<name>")
 def up(name):
     return send_from_directory('uploads', name)
+
+@app.route("/print/<name>")
+def print_file(name):
+    # Print page - opens file and shows Print button
+    lower = name.lower()
+    if lower.endswith('.pdf'):
+        viewer = f'<embed src="/uploads/{name}" type="application/pdf" width="100%" height="800px">'
+    else:
+        viewer = f'<img src="/uploads/{name}" style="max-width:100%;">'
+    return f"""<div style="text-align:center;font-family:Arial;">
+    <h2>🖨️ Printout - {name}</h2>
+    <button onclick="window.print()" style="padding:15px 30px;background:black;color:white;font-size:20px;border:none;border-radius:8px;">🖨️ CLICK TO PRINT</button>
+    <br><br>{viewer}
+    <script>window.onload=function(){{setTimeout(function(){{window.print()}},500);}}</script>
+    </div>"""
 
 @app.route("/qr")
 def qr():
