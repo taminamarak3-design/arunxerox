@@ -7,15 +7,13 @@ UPLOAD_FOLDER = 'uploads'
 os.makedirs(UPLOAD_FOLDER, exist_ok=True)
 orders = []
 order_counter = [1]
-MY_UPI_ID = "arunxerox@okaxis"  # <-- Change to YOUR UPI ID
+MY_UPI_ID = "arunxerox@okaxis"
 
 def count_pages_from_range(range_text, total_pages):
-    # Returns how many pages to actually print
     t = range_text.strip().lower()
     if t == "" or t == "all":
         return total_pages
     pages = set()
-    # Split by comma: 1,3  or 1-3,5
     parts = t.split(",")
     for p in parts:
         p = p.strip()
@@ -63,12 +61,12 @@ button{width:100%; padding:16px; background:#000; color:white; border:none; bord
 <label>🎨 Print Type</label><select name="ptype"><option>Black & White</option><option>Colour</option></select>
 <label>📑 Side</label><select name="side"><option>Single Side</option><option>Double Side</option></select>
 <label>📄 Total Pages in File</label><input type="number" name="pages" value="4" min="1" required>
-<label>✂️ Which Pages to Print? NEW</label><input name="page_range" value="All" placeholder="e.g. All, 3, 1-3, 1,3">
-<div class="hint">Example: File has 4 pages, but you want only 3rd page → Type <b>3</b><br>Want 1 to 3 → Type <b>1-3</b> • Want All → Type <b>All</b></div>
+<label>✂️ Which Pages to Print?</label><input name="page_range" value="All" placeholder="e.g. All, 3, 1-3, 1,3">
+<div class="hint">Example: File has 4 pages, but you want only 3rd page → Type <b>3</b></div>
 <label>📚 No. of Copies</label><input type="number" name="copies" value="1" min="1" required>
 <button type="submit">Continue to Payment ➡️</button>
 </form></div>
-<div class="footer"><a href="/admin">👑 Owner Login</a> | <a href="/track">🔍 Track Order</a><br><br>Arun Xerox • Trusted Print Shop</div>
+<div class="footer"><a href="/admin">👑 Owner Login</a> | <a href="/track">🔍 Track Order</a></div>
 </body></html>
 """
 
@@ -77,7 +75,7 @@ PAYMENT_HTML = """
 <style>body{font-family:Arial; background:#eef2ff; margin:0} .box{max-width:500px; margin:20px auto; background:white; padding:22px; border-radius:20px;}</style>
 </head><body><div class="box">
 <h2 style="text-align:center;">💳 Payment - Order #{{oid}}</h2>
-<p style="text-align:center; background:#f3f4f6; padding:12px; border-radius:12px;">{{name}} | {{ptype}} | Pages to Print: <b>{{page_range}}</b> ({{bill_pages}} pages) x {{copies}} Copies<br><b style="font-size:20px;">Total: ₹ {{total}}</b></p>
+<p style="text-align:center; background:#f3f4f6; padding:12px; border-radius:12px;">{{name}} | {{ptype}} | Pages: <b>{{page_range}}</b> ({{bill_pages}} pages) x {{copies}} Copies<br><b style="font-size:20px;">Total: ₹ {{total}}</b></p>
 <div style="background:#eff6ff; padding:15px; border-radius:14px; border:1px solid #3b82f6; text-align:center;">
 <h3>💳 Pay with UPI</h3><p>Pay to: <b>{{upi}}</b></p>
 <a href="upi://pay?pa={{upi}}&pn=Arun%20Xerox&am={{total}}&cu=INR" style="display:block; background:#2563eb; color:white; padding:15px; text-decoration:none; border-radius:12px; font-weight:bold;">💳 PAY WITH UPI - ₹ {{total}}</a>
@@ -94,10 +92,10 @@ ADMIN_HTML = """
 </head><body><h1 style="text-align:center;">👑 Admin - All Orders</h1><p style="text-align:center;"><a href="/">Home</a> | <a href="/logout">Logout</a></p>
 {% for o in orders %}
 <div class="card">
-<b>Order #{{o.id}} - {{o.name}} ({{o.phone}})</b><br>
+<b>Order #{{o.id}}</b><br>
 File: <a href="/uploads/{{o.filename}}" target="_blank">{{o.filename}}</a><br>
-{{o.ptype}} | {{o.side}} | Total Pages: {{o.pages}} | <span class="highlight">✂️ PRINT ONLY: {{o.page_range}} ({{o.bill_pages}} pages)</span> | Copies: {{o.copies}} | <b>Total: ₹ {{o.total}}</b><br>
-Payment: <b>{{o.payment}}</b><br>Status: <b>{{o.status}}</b> | Location: <b>{{o.location}}</b><br><br>
+{{o.ptype}} | {{o.side}} | Total Pages: {{o.pages}} | <span class="highlight">✂️ PRINT ONLY: {{o.page_range}} ({{o.bill_pages}} pages)</span> | Copies: {{o.copies}}<br>
+Status: <b>{{o.status}}</b> | Location: <b>{{o.location}}</b><br><br>
 <a class="btn" style="background:#16a34a;" href="/admin/accept/{{o.id}}">✅ ACCEPT</a>
 <a class="btn" style="background:#dc2626;" href="/admin/reject/{{o.id}}">❌ REJECT</a><br>
 <a class="btn" style="background:#000;" href="/admin/print_order/{{o.id}}" target="_blank">🖨️ PRINT OUT</a>
@@ -179,8 +177,7 @@ def print_order(oid):
     for o in orders:
         if str(o['id'])==str(oid):
             return f"""<h1 style='text-align:center;'>🖨️ Print Order #{o['id']}</h1>
-            <p style='text-align:center; background:#fef3c7; padding:15px; border-radius:10px; max-width:600px; margin:auto;'><b>⚠️ PRINT ONLY PAGE(S): {o['page_range']}</b><br>Do NOT print full file! Total Pages in file: {o['pages']} | Print: {o['bill_pages']} pages x {o['copies']} Copies</p>
-            <p style='text-align:center;'>{o['name']} | {o['phone']} | {o['ptype']} | Total ₹{o['total']} | {o['payment']}</p>
+            <p style='text-align:center; background:#fef3c7; padding:15px; border-radius:10px; max-width:600px; margin:auto;'><b>⚠️ PRINT ONLY PAGE(S): {o['page_range']}</b><br>Do NOT print full file! Total Pages in file: {o['pages']} | Print: {o['bill_pages']} pages x {o['copies']} Copies<br>{o['ptype']} | {o['side']}</p>
             <p style='text-align:center;'><a href='/uploads/{o['filename']}' target='_blank'>Open File / Download</a></p>
             <div style='text-align:center;'><button onclick='window.print()' style='padding:15px 30px; background:black; color:white; font-size:18px;'>🖨️ PRINT NOW</button><br><br><a href='/admin'>Back to Admin</a></div>"""
     return "Not found"
