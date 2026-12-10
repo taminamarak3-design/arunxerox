@@ -1,183 +1,34 @@
-import os
-from flask import Flask, request, redirect, render_template_string, session, send_from_directory
-
-app = Flask(__name__)
-app.secret_key = 'arun123secret'
-UPLOAD_FOLDER = 'uploads'
-os.makedirs(UPLOAD_FOLDER, exist_ok=True)
-orders = []
-order_counter = [1]
-
-# YOUR 【entity-PAYTM¦canonical_name=Paytm】 UPI - FOR CASHIER TO CHECK
-MY_UPI_ID = "sajunda@ptyes"
-MY_NAME = "Sajunda R Marak"
-
-def count_pages_from_range(range_text, total_pages):
-    t = range_text.strip().lower()
-    if t == "" or t == "all":
-        return total_pages
-    pages = set()
-    for p in t.split(","):
-        p = p.strip()
-        if "-" in p:
-            try:
-                a,b = p.split("-")
-                a=int(a); b=int(b)
-                for i in range(min(a,b), max(a,b)+1):
-                    pages.add(i)
-            except: pass
-        else:
-            try: pages.add(int(p))
-            except: pass
-    if len(pages)==0:
-        return total_pages
-    return len(pages)
-
-# ---------- HOME - CUSTOMER - NO NAME, NO MOBILE, NO PRICE, NO PAYMENT, NO PRINT ----------
-HOME_HTML = """
-<!DOCTYPE html><html><head><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Arun Xerox - Print Online</title>
-<style>
-*{box-sizing:border-box} body{font-family:'Segoe UI',Arial; margin:0; background:#eef2ff;}
-.top{background:linear-gradient(135deg,#000000,#4f46e5); color:white; padding:25px 20px 40px; text-align:center; border-radius:0 0 25px 25px;}
-.top h1{margin:0; font-size:32px}
-.badge{display:inline-block; background:white; color:#4f46e5; padding:5px 12px; border-radius:20px; font-size:13px; font-weight:bold; margin-top:8px}
-.box{max-width:520px; margin:-20px auto 20px; background:white; padding:22px; border-radius:20px; box-shadow:0 10px 30px rgba(0,0,0,.1);}
-label{font-weight:600; font-size:14px; margin-top:12px; display:block}
-input,select{width:100%; padding:13px; margin:6px 0; border:1.5px solid #e5e7eb; border-radius:12px; font-size:15px; background:#f9fafb}
-button{width:100%; padding:16px; background:#000; color:white; border:none; border-radius:14px; font-size:18px; font-weight:bold; margin-top:12px; cursor:pointer}
-.steps{display:flex; gap:8px; text-align:center; margin:15px 0;} .steps div{flex:1; background:#f3f4f6; padding:10px 5px; border-radius:12px; font-size:12px; font-weight:bold}
-.footer{text-align:center; font-size:13px; color:#6b7280; padding-bottom:20px}
-.footer a{color:#4f46e5; font-weight:bold; text-decoration:none}
-.hint{font-size:12px; color:#6b7280; margin-top:2px}
-</style></head><body>
-<div class="top"><h1>🖨️ Arun Xerox</h1><p>Upload File • Pay at Counter • Collect Print</p><span class="badge">⚡ Fast Print • 📍 Agartala</span></div>
-<div class="box">
-<div class="steps"><div>1. Upload 📤</div><div>2. Pay at Counter 💵</div><div>3. Collect 🛍️</div></div>
-<form action="/checkout" method="POST" enctype="multipart/form-data">
-<label>📄 Upload File (PDF / Image)</label><input type="file" name="file" required>
-<label>🎨 Print Type</label><select name="ptype"><option>Black & White</option><option>Colour</option></select>
-<label>📑 Side</label><select name="side"><option>Single Side</option><option>Double Side</option></select>
-<label>📄 Total Pages in File</label><input type="number" name="pages" value="4" min="1" required>
-<label>✂️ Which Pages to Print?</label><input name="page_range" value="All" placeholder="e.g. All, 3, 1-3, 1,3">
-<div class="hint">File has 4 pages, want only 3rd → Type <b>3</b></div>
-<label>📚 No. of Copies</label><input type="number" name="copies" value="1" min="1" required>
-<button type="submit">Send to Shop ➡️</button>
-</form>
-<p style="text-align:center; font-size:13px; color:#666;">After sending, go to counter.<br>Pay by <b>Online (【entity-Paytm¦canonical_name=Paytm】 UPI)</b> or <b>Cash</b>.<br>Shop will print for you.</p>
-</div>
-<div class="footer"><a href="/admin">👑 Owner Login</a><br><br>Arun Xerox • Trusted Print Shop</div>
-</body></html>
-"""
-
-# ---------- ADMIN - CASHIER SIDE ONLY ----------
-ADMIN_HTML = """
-<!DOCTYPE html><html><head><meta name="viewport" content="width=device-width, initial-scale=1"><title>Admin - Cashier</title>
-<style>body{font-family:Arial; background:#eef2ff;} .card{background:white; margin:15px auto; max-width:720px; padding:16px; border-radius:16px; box-shadow:0 5px 15px rgba(0,0,0,.08);} .btn{padding:10px 12px; text-decoration:none; border-radius:8px; color:white; font-weight:bold; display:inline-block; margin:3px; font-size:14px;} .highlight{background:#fef3c7; padding:6px 10px; border-radius:8px; display:inline-block; font-weight:bold;} .price{background:#e8f5e9; padding:8px 12px; border-radius:8px; display:inline-block; font-weight:bold; font-size:16px;}</style>
-</head><body><h1 style="text-align:center;">👑 Cashier - All Orders</h1>
-<p style="text-align:center; background:white; max-width:720px; margin:auto; padding:10px; border-radius:10px;">💳 Online Payment: <b>Sajunda R Marak - sajunda@ptyes (【entity-Paytm¦canonical_name=Paytm】 UPI)</b><br>Check payment received, then click ACCEPT & PRINT</p>
-<p style="text-align:center;"><a href="/">Home</a> | <a href="/logout">Logout</a></p>
-{% for o in orders %}
-<div class="card">
-<b>Order #{{o.id}}</b> - Status: <b>{{o.status}}</b><br>
-File: <a href="/uploads/{{o.filename}}" target="_blank">{{o.filename}}</a><br>
-{{o.ptype}} | {{o.side}} | Total Pages: {{o.pages}} | <span class="highlight">✂️ PRINT ONLY: {{o.page_range}} ({{o.bill_pages}} pages)</span> | Copies: {{o.copies}}<br><br>
-<span class="price">💰 Collect: ₹ {{o.total}} - {{o.payment}}</span><br><br>
-<a class="btn" style="background:#16a34a;" href="/admin/accept_cash/{{o.id}}">💵 Accept CASH & Auto Print</a>
-<a class="btn" style="background:#002E6E;" href="/admin/accept_online/{{o.id}}">💳 Accept ONLINE & Auto Print</a><br>
-<a class="btn" style="background:#dc2626;" href="/admin/reject/{{o.id}}">❌ REJECT</a>
-<a class="btn" style="background:#6b7280;" href="/admin/remove/{{o.id}}" onclick="return confirm('Remove this order?')">🗑️ REMOVE</a><br>
-<a class="btn" style="background:#000;" href="/admin/print_order/{{o.id}}" target="_blank">🖨️ PRINT OUT</a>
-<a class="btn" style="background:#f97316;" href="/admin/send_other/{{o.id}}">➡️ SEND TO OTHER SIDE</a>
-</div>
-{% endfor %}
-{% if not orders %}<p style="text-align:center;">No orders yet</p>{% endif %}
-</body></html>
-"""
-
-@app.route('/')
-def home(): return render_template_string(HOME_HTML)
-
-@app.route('/checkout', methods=['POST'])
-def checkout():
-    ptype=request.form.get('ptype'); side=request.form.get('side')
-    pages=int(request.form.get('pages',1)); copies=int(request.form.get('copies',1)); page_range=request.form.get('page_range','All') or 'All'
-    f=request.files.get('file'); filename="no_file"
-    if f:
-        filename=f"{order_counter[0]}_{f.filename}"; f.save(os.path.join(UPLOAD_FOLDER, filename))
-    bill_pages = count_pages_from_range(page_range, pages)
-    rate=2 if ptype=="Black & White" else 5; total=bill_pages*copies*rate
-    oid=order_counter[0]; order_counter[0]+=1
-    orders.append({'id':oid,'name':'-','phone':'-','ptype':ptype,'side':side,'pages':pages,'copies':copies,'page_range':page_range,'bill_pages':bill_pages,'filename':filename,'total':total,'payment':'Pending at Counter','status':'⏳ Waiting - Pay at Counter','location':'Main Shop'})
-    # CUSTOMER GETS NO PAYMENT, NO PRINT - ONLY WAITING MESSAGE
-    return f"<h1 style='text-align:center; margin-top:50px; font-family:Arial;'>✅ Order #{oid} Sent to Shop!<br><br><span style='font-size:18px; font-weight:normal;'>Please go to Counter.<br>Pay by <b>Online (Paytm UPI - sajunda@ptyes)</b> or <b>Cash</b>.<br>Shop will print for you. Please wait.</span><br><br><a href='/'>Send Another File</a></h1>"
-
-@app.route('/uploads/<filename>')
-def uploaded(filename): return send_from_directory(UPLOAD_FOLDER, filename)
-
-@app.route('/admin', methods=['GET','POST'])
-def admin():
-    if request.method=='POST':
-        if request.form.get('user')=='admin' and request.form.get('pwd')=='arun123':
-            session['admin']=True; return redirect('/admin')
-        return "<h2 style='text-align:center;'>Wrong ID <a href='/admin'>Try Again</a></h2>"
-    if not session.get('admin'):
-        return """<div style="max-width:400px; margin:50px auto; font-family:Arial; text-align:center;"><h2>👑 Owner / Cashier Login</h2>
-        <form method="POST"><input name="user" placeholder="Login ID" style="width:100%; padding:12px; margin:5px;"><br>
-        <input name="pwd" type="password" placeholder="Password" style="width:100%; padding:12px; margin:5px;"><br>
-        <button style="width:100%; padding:12px; background:black; color:white;">Login</button></form><p>ID: admin | Password: arun123</p></div>"""
-    return render_template_string(ADMIN_HTML, orders=reversed(orders))
-
-@app.route('/logout')
-def logout(): session.pop('admin',None); return redirect('/')
-
-# ---------- CASHIER ACCEPT - THEN AUTO PRINT ONLY ON ADMIN COMPUTER ----------
-@app.route('/admin/accept_cash/<oid>')
-def accept_cash(oid):
-    for o in orders:
-        if str(o['id'])==str(oid):
-            o['payment']='CASH - Paid at Counter'; o['status']='✅ Cash Paid - Printing'
-            return redirect(f"/admin/print_order/{oid}")
-    return redirect('/admin')
-
-@app.route('/admin/accept_online/<oid>')
-def accept_online(oid):
-    for o in orders:
-        if str(o['id'])==str(oid):
-            o['payment']='Online - Paid (sajunda@ptyes)'; o['status']='✅ Online Paid - Printing'
-            return redirect(f"/admin/print_order/{oid}")
-    return redirect('/admin')
-
-@app.route('/admin/reject/<oid>')
-def reject(oid):
-    for o in orders:
-        if str(o['id'])==str(oid): o['status']='❌ REJECTED - Cancelled'
-    return redirect('/admin')
-
-@app.route('/admin/remove/<oid>')
-def remove_order(oid):
-    global orders
-    orders = [o for o in orders if str(o['id'])!=str(oid)]
-    return redirect('/admin')
-
-@app.route('/admin/send_other/<oid>')
-def send_other(oid):
-    for o in orders:
-        if str(o['id'])==str(oid): o['status']='➡️ SENT TO OTHER SIDE'; o['location']='Other Side'
-    return redirect('/admin')
-
 @app.route('/admin/print_order/<oid>')
 def print_order(oid):
     for o in orders:
         if str(o['id'])==str(oid):
-            # AUTO PRINT ONLY HERE - ADMIN SIDE
-            return f"""<html><head><title>Print Order {o['id']}</title><script>window.onload=function(){{setTimeout(function(){{window.print();}},800);}}</script></head><body>
-            <h1 style='text-align:center; font-family:Arial;'>🖨️ Print Order #{o['id']} - ADMIN ONLY</h1>
-            <p style='text-align:center; background:#fef3c7; padding:15px; border-radius:10px; max-width:600px; margin:auto; font-family:Arial;'><b>⚠️ PRINT ONLY PAGE(S): {o['page_range']}</b><br>Do NOT print full file! Total Pages: {o['pages']} | Print: {o['bill_pages']} pages x {o['copies']} Copies<br>{o['ptype']} | {o['side']}</p>
-            <p style='text-align:center; font-family:Arial;'>Payment: {o['payment']} | Collect: Rs.{o['total']}</p>
-            <p style='text-align:center;'><a href='/uploads/{o['filename']}' target='_blank'>Open File / Download</a></p>
-            <div style='text-align:center;'><button onclick='window.print()' style='padding:15px 30px; background:black; color:white; font-size:18px;'>🖨️ PRINT NOW</button><br><br><a href='/admin'>Back to Admin</a></div></body></html>"""
+            fname = o['filename'].lower()
+            # If PDF -> show PDF, If Image -> show Image
+            if fname.endswith('.pdf'):
+                file_view = f'<embed src="/uploads/{o["filename"]}" type="application/pdf" style="width:100%; height:90vh;">'
+            else:
+                file_view = f'<img src="/uploads/{o["filename"]}" style="width:100%; max-height:90vh; object-fit:contain;">'
+            return f"""<html><head><title>Print Order {o['id']}</title>
+            <style>
+            body{{font-family:Arial; margin:0;}}
+            .info{{text-align:center; background:#fef3c7; padding:12px;}}
+            .btns{{text-align:center; padding:10px;}}
+            @media print {{
+                .info, .btns, .no-print {{ display:none !important; }}
+                body {{ margin:0; }}
+            }}
+            </style>
+            <script>window.onload=function(){{setTimeout(function(){{window.print();}},1000);}}</script>
+            </head><body>
+            <div class="info">
+            <h2 style="margin:5px;">🖨️ Print Order #{o['id']} - PRINT ONLY: {o['page_range']}</h2>
+            <p style="margin:5px;">Total Pages: {o['pages']} | Print: {o['bill_pages']} pages x {o['copies']} Copies | {o['ptype']} | {o['side']} | {o['payment']} | Rs.{o['total']}</p>
+            <p style="margin:5px; color:red; font-weight:bold;">⚠️ In Print Dialog, set Pages: {o['page_range']} - Do NOT print full file if customer asked only few pages!</p>
+            </div>
+            <div class="btns">
+            <button onclick="window.print()" style="padding:12px 25px; background:black; color:white; font-size:16px; border-radius:8px;">🖨️ PRINT NOW - Customer File</button>
+            <a href="/admin" style="margin-left:10px;">Back to Admin</a>
+            </div>
+            {file_view}
+            </body></html>"""
     return "Not found"
-
-if __name__=='__main__':
-    port=int(os.environ.get('PORT',5000)); app.run(host='0.0.0.0', port=port)
